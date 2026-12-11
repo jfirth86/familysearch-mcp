@@ -62,25 +62,23 @@ function saveConfig(config) {
 function readLoggedInUser(page) {
   // FamilySearch versions the key (…-v3-user, …-v4-user), so match any version.
   return page.evaluate(() => {
-    const userKey = Object.keys(localStorage).find((key) => /-v\d+-user$/.test(key));
-    if (!userKey) {
-      return null;
-    }
-
-    try {
-      const data = JSON.parse(localStorage.getItem(userKey) || '{}');
-      const user = data.user;
-      if (!user?.cisId) {
-        return null;
+    // Several such keys can exist (one per app prefix, some stale or anonymous),
+    // so use the first one that holds a signed-in user.
+    const userKeys = Object.keys(localStorage).filter((key) => /-v\d+-user$/.test(key));
+    for (const userKey of userKeys) {
+      try {
+        const user = JSON.parse(localStorage.getItem(userKey) || '{}').user;
+        if (user?.cisId) {
+          return {
+            displayName: user.displayName || user.contactName || 'FamilySearch user',
+            personId: user.personId || '',
+          };
+        }
+      } catch {
+        // Ignore malformed entries and keep looking.
       }
-
-      return {
-        displayName: user.displayName || user.contactName || 'FamilySearch user',
-        personId: user.personId || '',
-      };
-    } catch {
-      return null;
     }
+    return null;
   });
 }
 
